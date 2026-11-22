@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
 from numpy.polynomial.legendre import leggauss
+from plotly.subplots import make_subplots
 from scipy.integrate import quad
 from scipy.spatial import cKDTree
 
@@ -92,6 +93,52 @@ def sample_sphere(R: float, Q: float = 1.0, nr: int = 20, nth: int = 40, nphi: i
     pts = np.column_stack([(RR * st * np.cos(PP)).ravel(), (RR * st * np.sin(PP)).ravel(),
                            (RR * MU).ravel()])
     return pts, W.ravel()
+
+
+def _polyline_charge(vertices: np.ndarray, total_weight: float, density: float):
+    """Spread charge uniformly along a polyline, weighted by arc length."""
+    v = np.asarray(vertices, dtype=float)
+    seg = np.diff(v, axis=0)
+    seg_len = np.linalg.norm(seg, axis=1)
+    pts, w = [], []
+    for (p0, p1), sl in zip(zip(v[:-1], v[1:]), seg_len):
+        n = max(2, int(np.ceil(density * sl)))
+        t = np.linspace(0.0, 1.0, n, endpoint=False)
+        pts.append(p0 + t[:, None] * (p1 - p0))
+        w.append(np.full(n, total_weight * sl / seg_len.sum() / n))
+    return np.vstack(pts), np.concatenate(w)
+
+
+def sample_cat(head_R: float = 1.0, Q: float = 1.0, n_head: int = 280,
+               eye_charge: float = -0.5, density: float = 90.0):
+    """Cat silhouette in the plane z = 0: positive charge on the outline of a
+    circular head plus two triangular ears, and two negative point charges at
+    the eyes. Returns the charge cloud (positions, weights) used by ``field``."""
+    phi = np.linspace(0, 2 * np.pi, n_head, endpoint=False)
+    head = np.column_stack([head_R * np.cos(phi), head_R * np.sin(phi),
+                            np.zeros(n_head)])
+    pts_parts = [head]
+    w_parts = [np.full(n_head, 2 * np.pi * head_R / n_head)]
+
+    ears = [
+        np.array([[-0.78, 0.60], [-0.18, 0.74], [-0.52, 1.55], [-0.78, 0.60]]),
+        np.array([[0.78, 0.60], [0.18, 0.74], [0.52, 1.55], [0.78, 0.60]]),
+    ]
+    for ear in ears:
+        ear = np.column_stack([ear, np.zeros(len(ear))])
+        perimeter = np.linalg.norm(np.diff(ear, axis=0), axis=1).sum()
+        ep, ew = _polyline_charge(ear, perimeter, density)
+        pts_parts.append(ep)
+        w_parts.append(ew)
+
+    pts = np.vstack(pts_parts)
+    w = np.concatenate(w_parts)
+    w = Q * w / w.sum()
+
+    eyes = np.array([[-0.36, 0.18, 0.0], [0.36, 0.18, 0.0]])
+    pts = np.vstack([pts, eyes])
+    w = np.concatenate([w, [eye_charge * Q, eye_charge * Q]])
+    return pts, w
 
 
 def field(query: np.ndarray, pts: np.ndarray, w: np.ndarray) -> np.ndarray:
@@ -235,13 +282,18 @@ def shell_points(radii, z_levels, n_phi: int = 8, axis: bool = True) -> np.ndarr
     return out
 
 
-def arrow_traces(query: np.ndarray, E: np.ndarray, length: float) -> list:
+def arrow_traces(query: np.ndarray, E: np.ndarray, length: float,
+                 clim: tuple[float, float] | None = None) -> list:
     """Thin arrows (line shaft + small cone head), coloured by log10 |E|."""
     mag = np.linalg.norm(E, axis=1)
     unit = E / mag[:, None]
     logm = np.log10(mag)
-    lo, hi = np.percentile(logm, [3, 97])
-    t = np.clip((logm - lo) / (hi - lo), 0, 1)
+    if clim is None:
+        lo, hi = np.percentile(logm, [3, 97])
+    else:
+        lo, hi = clim
+    den = hi - lo if hi > lo else 1.0
+    t = np.clip((logm - lo) / den, 0, 1)
     # Length and head size both grow with log|E|, so the decay with distance is visible.
     size = 0.3 + 0.7 * t
     tip = query + unit * (length * size)[:, None]
@@ -384,13 +436,108 @@ def make_all_figures() -> dict[str, go.Figure]:
     return figs
 
 
+# --------------------------------------------------------------------------
+# Extras: the cat field and the finite-vs-infinite comparison
+# --------------------------------------------------------------------------
+NEG = "#f15bb5"
+
+
+def _cat_geometry(head_R: float = 1.0) -> list:
+    """Outline of the cat (head + ears) and the two negative eye charges."""
+    t = np.linspace(0, 2 * np.pi, 240)
+    head = _line(np.column_stack([head_R * np.cos(t), head_R * np.sin(t),
+                                  np.zeros_like(t)]))
+    ears = [
+        np.array([[-0.78, 0.60, 0], [-0.18, 0.74, 0], [-0.52, 1.55, 0], [-0.78, 0.60, 0]]),
+        np.array([[0.78, 0.60, 0], [0.18, 0.74, 0], [0.52, 1.55, 0], [0.78, 0.60, 0]]),
+    ]
+    ear_lines = [_line(e) for e in ears]
+    eyes = go.Scatter3d(
+        x=[-0.36, 0.36], y=[0.18, 0.18], z=[0.0, 0.0], mode="markers",
+        name="negative eyes", showlegend=True, hoverinfo="skip",
+        marker=dict(size=9, color=NEG, line=dict(color=TEXT, width=1)))
+    return [head, *ear_lines, eyes]
+
+
+def cat_field() -> go.Figure:
+    """Field of a positive cat silhouette with two negative charges at the eyes."""
+    pts, w = sample_cat()
+    query = shell_points([0.55, 1.45, 2.3], np.linspace(-1.9, 1.9, 7))
+    return build_figure(
+        "The cat field (positive silhouette, negative eyes)",
+        _cat_geometry(), pts, w, query, box=2.9, min_dist=0.25, arrow=0.5)
+
+
+def comparison() -> go.Figure:
+    """Infinite plane (uniform, perpendicular) vs finite disk (fringe field)."""
+    R = 1.0
+    sigma = 1.0 / (np.pi * R**2)
+    E0 = 2 * np.pi * K * sigma           # = sigma / (2 eps0), the Gauss result
+
+    g = np.linspace(-1.4, 1.4, 8)
+    GX, GY = np.meshgrid(g, g)
+    xy = np.column_stack([GX.ravel(), GY.ravel()])
+    zc = 0.15
+    q_up = np.column_stack([xy, np.full(len(xy), zc)])
+    q_dn = np.column_stack([xy, np.full(len(xy), -zc)])
+    query = np.vstack([q_up, q_dn])
+
+    # Infinite plane: exact Gauss field, uniform and perpendicular to the plane.
+    E_inf = np.vstack([
+        np.column_stack([np.zeros(len(q_up)), np.zeros(len(q_up)), np.full(len(q_up), E0)]),
+        np.column_stack([np.zeros(len(q_dn)), np.zeros(len(q_dn)), np.full(len(q_dn), -E0)]),
+    ])
+
+    # Finite disk: direct Coulomb integration of the same surface density.
+    pts, w = sample_disk(R=R, Q=1.0)
+    E_disk = field(query, pts, w)
+
+    logm = np.concatenate([np.log10(np.linalg.norm(E_inf, axis=1)),
+                           np.log10(np.linalg.norm(E_disk, axis=1))])
+    lo, hi = np.percentile(logm, [3, 97])
+
+    fig = make_subplots(
+        rows=1, cols=2, specs=[[{"type": "scene"}, {"type": "scene"}]],
+        subplot_titles=("Infinite plane (Gauss): uniform and perpendicular",
+                        "Finite disk (Coulomb): arrows bend outward at the edge"))
+
+    xs = np.array([-1.6, 1.6])
+    PX, PY = np.meshgrid(xs, xs)
+    plane = go.Surface(x=PX, y=PY, z=np.zeros_like(PX),
+                       colorscale=[[0, CHARGE], [1, CHARGE]], showscale=False,
+                       opacity=0.35, hoverinfo="skip")
+    for tr in [plane, *arrow_traces(query, E_inf, 0.5, clim=(lo, hi))]:
+        fig.add_trace(tr, row=1, col=1)
+    for tr in [_disk_surface(R, 0.0, 0.55), *arrow_traces(query, E_disk, 0.5, clim=(lo, hi))]:
+        fig.add_trace(tr, row=1, col=2)
+
+    axis = dict(range=[-1.8, 1.8], backgroundcolor=BG, gridcolor=GRID,
+                zerolinecolor=GRID, showticklabels=False, title="", showspikes=False)
+    fig.update_scenes(xaxis=axis, yaxis=axis, zaxis=axis, aspectmode="cube",
+                      camera=dict(eye=dict(x=1.2, y=1.2, z=0.6)))
+    fig.update_layout(
+        title=dict(text="How much does the infinite model miss?",
+                   font=dict(color=TEXT, size=20), x=0.5),
+        paper_bgcolor=BG, font=dict(color=TEXT),
+        margin=dict(l=0, r=0, t=80, b=0), showlegend=False,
+        width=1400, height=720,
+    )
+    for ann in fig.layout.annotations:
+        ann.font.color = TEXT
+    return fig
+
+
 def main() -> None:
     run_checks()
     FIG_DIR.mkdir(exist_ok=True)
-    for name, fig in make_all_figures().items():
+    figs = make_all_figures()
+    figs["comparison"] = comparison()
+    figs["cat"] = cat_field()
+    for name, fig in figs.items():
+        width, height = (1400, 720) if name == "comparison" else (900, 760)
         fig.write_html(FIG_DIR / f"{name}.html", include_plotlyjs="cdn")
         try:  # static screenshot for the README (needs kaleido + Chrome)
-            fig.write_image(FIG_DIR / f"{name}.png", width=900, height=760, scale=2)
+            fig.write_image(FIG_DIR / f"{name}.png", width=width, height=height, scale=2)
         except Exception as exc:  # noqa: BLE001
             print(f"  (PNG skipped for {name}: {exc})")
         print(f"wrote figures/{name}.html")
