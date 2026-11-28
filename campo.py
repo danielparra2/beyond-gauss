@@ -262,12 +262,14 @@ def run_checks() -> None:
 # --------------------------------------------------------------------------
 # Visualization (style: "Neon Cyan-Magenta")
 # --------------------------------------------------------------------------
-BG = "#0a0a12"
-GRID = "#2f2f47"
-TEXT = "#e6e6f0"
-CHARGE = "#fee440"
-# weak field = cyan, strong field = magenta
-FIELD_SCALE = [[0.0, "#00f5d4"], [0.5, "#9b5de5"], [1.0, "#f15bb5"]]
+# Editorial Cream theme: warm paper, muted ink.
+BG = "#FAF7F0"
+GRID = "#D8D0C0"
+TEXT = "#1F1D1A"
+MUTED = "#6B6459"
+CHARGE = "#3A4F7A"
+# weak field = teal, medium = mustard, strong field = terracotta
+FIELD_SCALE = [[0.0, "#1F6F6B"], [0.5, "#B98900"], [1.0, "#C0492F"]]
 
 
 def shell_points(radii, z_levels, n_phi: int = 8, axis: bool = True) -> np.ndarray:
@@ -304,15 +306,15 @@ def arrow_traces(query: np.ndarray, E: np.ndarray, length: float,
         x=xs, y=ys, z=zs, mode="lines", showlegend=False, hoverinfo="skip",
         line=dict(color=np.repeat(logm, 3), colorscale=FIELD_SCALE, cmin=lo, cmax=hi,
                   width=5, showscale=True,
-                  colorbar=dict(title=dict(text="log10 |E|", font=dict(color=TEXT)),
-                                tickfont=dict(color=TEXT), len=0.6, thickness=14)))
+                  colorbar=dict(title=dict(text="log10 |E|", font=dict(color=MUTED)),
+                                tickfont=dict(color=MUTED), len=0.6, thickness=14)))
     # Plotly colours and sizes cones by the vector norm, so the norm carries both.
     v = unit * (0.6 + 1.4 * t)[:, None]
     heads = go.Cone(
         x=tip[:, 0], y=tip[:, 1], z=tip[:, 2], u=v[:, 0], v=v[:, 1], w=v[:, 2],
         anchor="tail", sizemode="scaled", sizeref=0.35, showscale=False,
         colorscale=FIELD_SCALE, cmin=0.6, cmax=2.0, hoverinfo="skip",
-        lighting=dict(ambient=0.9, diffuse=0.3))
+        lighting=dict(ambient=0.55, diffuse=0.7, specular=0.15, roughness=0.9))
     # Hover a base point to read the field value there.
     values = go.Scatter3d(
         x=query[:, 0], y=query[:, 1], z=query[:, 2], mode="markers", showlegend=False,
@@ -336,7 +338,8 @@ def build_figure(title: str, geometry: list, pts: np.ndarray, w: np.ndarray,
                 showticklabels=False, title="", showspikes=False)
     fig.update_layout(
         title=dict(text=title, font=dict(color=TEXT, size=20), x=0.5),
-        paper_bgcolor=BG, font=dict(color=TEXT),
+        paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color=TEXT),
+        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=GRID, font=dict(color=TEXT)),
         scene=dict(xaxis=axis, yaxis=axis, zaxis=axis, aspectmode="cube",
                    camera=dict(eye=dict(x=1.25, y=1.25, z=0.65))),
         margin=dict(l=0, r=0, t=50, b=0),
@@ -439,7 +442,7 @@ def make_all_figures() -> dict[str, go.Figure]:
 # --------------------------------------------------------------------------
 # Extras: the cat field and the finite-vs-infinite comparison
 # --------------------------------------------------------------------------
-NEG = "#f15bb5"
+NEG = "#1F1D1A"
 
 
 def _cat_geometry(head_R: float = 1.0) -> list:
@@ -518,12 +521,12 @@ def comparison() -> go.Figure:
     fig.update_layout(
         title=dict(text="How much does the infinite model miss?",
                    font=dict(color=TEXT, size=20), x=0.5),
-        paper_bgcolor=BG, font=dict(color=TEXT),
+        paper_bgcolor=BG, plot_bgcolor=BG, font=dict(color=TEXT),
         margin=dict(l=0, r=0, t=80, b=0), showlegend=False,
         width=1400, height=720,
     )
     for ann in fig.layout.annotations:
-        ann.font.color = TEXT
+        ann.font.color = MUTED
     return fig
 
 

@@ -1,227 +1,126 @@
-# Electric field of finite charge distributions
+# Beyond Gauss: the electric field of real, finite shapes
+
+### What the textbook infinite idealizations miss
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![NumPy](https://img.shields.io/badge/NumPy-SciPy-013243?logo=numpy&logoColor=white)](https://numpy.org/)
 [![Plotly](https://img.shields.io/badge/Plotly-interactive-3F4F75?logo=plotly&logoColor=white)](https://plotly.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-<img src="figures/cat.png" alt="Electric field of a cat-shaped charge distribution" width="100%">
-
-*Same Coulomb integral, different geometry.*
-
----
-
-## Motivation
-
-Gauss's law gives the field in one line whenever the charge distribution is **symmetric enough**.
-The classic cases:
-
-| Infinite geometry | Gauss field |
-|---|---|
-| Infinite wire (linear density λ) | $E_\rho = 2k\lambda/\rho$ |
-| Infinite plane (surface density σ) | $E_z = \sigma/2\varepsilon_0$ (constant, perpendicular) |
-| Infinite cylinder (effective λ) | $E_\rho = 2k\lambda_{\text{eff}}/\rho$ |
-
-Real objects are **finite**: a wire has ends, a disk has an edge, a cylinder has caps.
-The symmetry breaks, the textbook shortcut fails, and the field must be computed by **direct
-integration** of Coulomb's law:
+Textbooks solve the symmetric **infinite** cases in one line with Gauss's law, so the field looks
+trivial and uniform. Real objects are **finite** — wires have ends, disks and plates have edges,
+cylinders have caps — so the symmetry breaks and the shortcut no longer applies. This repository
+integrates Coulomb's law directly for six finite shapes and puts each result beside the infinite
+prediction.
 
 ```math
 \vec E(\vec r) = \frac{1}{4\pi\varepsilon_0}\int \frac{(\vec r-\vec r\,')\,dq'}{|\vec r-\vec r\,'|^{3}}
 ```
 
-This repository integrates that equation numerically for six finite shapes and shows what the
-infinite model misses.
+| Infinite geometry | Gauss field |
+|---|---|
+| Infinite wire | $E_\rho = 2k\lambda/\rho$ |
+| Infinite plane | $E_z = \sigma/2\varepsilon_0$ (uniform, perpendicular) |
+| Infinite cylinder | $E_\rho = 2k\lambda_{\text{eff}}/\rho$ |
 
 ---
 
 ## How much does it change?
 
-<img src="figures/comparison.png" alt="Infinite plane vs finite disk: fringe fields" width="100%">
+<p align="center">
+  <img src="figures/comparison.png" alt="Infinite plane vs finite disk: uniform arrows vs fringe field at the edge" width="100%">
+</p>
 
-**Left — infinite plane (Gauss):** every arrow is perpendicular to the plane, uniform, and has
-zero lateral component. That is what the infinite model predicts everywhere.
-
-**Right — finite disk (Coulomb):** near the centre the field looks the same, but at the edge the
-arrows bend outward. A lateral component appears — the **fringe field** — that the infinite model
-predicts as exactly zero. The bigger the ratio of disk radius to observation distance, the stronger
-the fringe field.
+**Left, infinite plane (Gauss):** every arrow is perpendicular and identical — zero lateral field.
+**Right, finite disk (Coulomb):** the centre looks the same, but at the edge the arrows bend
+outward. That lateral component is the **fringe field**, which the infinite model predicts as
+exactly zero.
 
 ---
 
 ## The six shapes
 
-Throughout, $k = 1/(4\pi\varepsilon_0)$. The code sets $k = 1$, so charges and fields are
-dimensionless.
+<p align="center">
+  <img src="figures/wire.png" alt="Finite charged wire" width="45%">
+  &nbsp;
+  <img src="figures/cylinder.png" alt="Finite solid cylinder" width="45%">
+</p>
 
-### 1. Finite wire
+- **Finite wire** (length $L$): the ends produce a non-zero axial component $E_z$ that the infinite
+  wire does not have.
+- **Finite solid cylinder** (radius $R$, length $L$): caps break the translational symmetry; far
+  from the caps it recovers the infinite-cylinder field.
 
-| Finite wire | Finite solid cylinder |
-|:---:|:---:|
-| <img src="figures/wire.png" alt="Electric field around a finite charged wire" width="100%"> | <img src="figures/cylinder.png" alt="Electric field outside a finite charged cylinder" width="100%"> |
+<p align="center">
+  <img src="figures/ring.png" alt="Charged ring" width="45%">
+  &nbsp;
+  <img src="figures/disk.png" alt="Uniform disk" width="45%">
+</p>
 
-Charge element $dq' = \lambda dz'$ at $\vec{r}' = (0,0,z')$, with $-L/2 \le z' \le L/2$.
-For a field point at cylindrical distance $\rho$ from the wire and height $z$, define
-$a = z + L/2$ and $b = z - L/2$:
+- **Thin ring** (radius $R$): on the plane the field points inward for $r<R$ and outward for $r>R$,
+  vanishing at the centre.
+- **Uniform disk** (radius $R$): close to the surface it reproduces the infinite-sheet value; far
+  away it becomes a point charge.
+
+<p align="center">
+  <img src="figures/plate.png" alt="Finite square plate" width="45%">
+  &nbsp;
+  <img src="figures/sphere.png" alt="Uniform solid sphere" width="45%">
+</p>
+
+- **Finite square plate** (side $a$): the corners and edges bend the field outward, the clearest
+  fringe-field case.
+- **Uniform solid sphere** (radius $R$): the exception — finite yet fully symmetric, so Gauss still
+  works outside.
+
+<details>
+<summary><b>Closed forms and limits</b> (click)</summary>
+
+With $k = 1/(4\pi\varepsilon_0)$, the code sets $k = 1$. On the axis:
 
 ```math
-E_\rho = \frac{k\lambda}{\rho}\left(\frac{a}{\sqrt{\rho^2+a^2}} - \frac{b}{\sqrt{\rho^2+b^2}}\right),
+\mathrm{wire:}\quad E_\rho = \frac{k\lambda}{\rho}\left(\frac{a}{\sqrt{\rho^2+a^2}}-\frac{b}{\sqrt{\rho^2+b^2}}\right),
+```
+
+```math
+\mathrm{disk:}\quad E_z(z) = 2\pi k\sigma\,\mathrm{sgn}(z)\left[1-\frac{|z|}{\sqrt{z^2+R^2}}\right],
+```
+
+```math
+\mathrm{plate:}\quad E_z(z) = 4k\sigma\,\arctan\!\left(\frac{a^2}{2z\sqrt{4z^2+2a^2}}\right),
+```
+
+```math
+\mathrm{ring:}\quad E_z(z) = \frac{kQz}{(z^2+R^2)^{3/2}},
 \qquad
-E_z = k\lambda\left(\frac{1}{\sqrt{\rho^2+b^2}} - \frac{1}{\sqrt{\rho^2+a^2}}\right).
+\mathrm{sphere:}\quad E = \frac{kQ}{r^2}\ (r>R).
 ```
 
-**Limit $L\to\infty$:** $a\to\infty$, $b\to-\infty$, so $E_\rho \to 2k\lambda/\rho$, the Gauss
-result for an infinite line.
+Each limit $z\to0$, $L\to\infty$ or $r\to\infty$ recovers the corresponding infinite or point-charge
+result.
 
-### 2. Finite solid cylinder
-
-Volume element $dq' = \rho_v\, r' dr' d\varphi' dz'$, with $\rho_v = Q/(\pi R^2 L)$. No closed
-form exists for a general point; the field is a **triple integral** evaluated numerically.
-
-On the axis, the cylinder is a stack of thin disks. Each disk of thickness $dz'$ contributes
-(see section 4):
-
-```math
-E_z(z) = 2\pi k\rho_v\int_{-L/2}^{L/2}\mathrm{sgn}(z-z')\left[1-\frac{|z-z'|}{\sqrt{(z-z')^2+R^2}}\right]dz'.
-```
-
-**Limit $L\to\infty$:** far from the caps, the field tends to the Gauss result for an infinite
-solid cylinder, $E_\rho \to 2k\lambda_{\text{eff}}/\rho$ with $\lambda_{\text{eff}} = \rho_v\pi R^2$.
-
-### 3. Thin ring
-
-| Thin ring | Uniform disk |
-|:---:|:---:|
-| <img src="figures/ring.png" alt="Electric field around a charged ring" width="100%"> | <img src="figures/disk.png" alt="Electric field around a uniformly charged disk" width="100%"> |
-
-Charge element $dq' = \lambda R d\varphi'$, with $\lambda = Q/(2\pi R)$. On the axis, the
-transverse components cancel and
-
-```math
-E_z(z) = \frac{kQz}{(z^2+R^2)^{3/2}}.
-```
-
-**Limit $z\to\infty$:** $E_z \to kQ/z^2$, the point-charge field.
-
-**In the plane of the ring** the field is radial: it points **toward the centre** for $r < R$
-(nearest arc dominates) and **outward** for $r > R$. It vanishes at the centre and diverges on
-the ring itself.
-
-### 4. Uniform disk
-
-Split the disk into thin rings of radius $r'$ and width $dr'$, each with $dq' = \sigma\,2\pi r' dr'$
-and $\sigma = Q/(\pi R^2)$. Summing the rings from section 3 gives
-
-```math
-E_z(z) = 2\pi k\sigma\,\mathrm{sgn}(z)\left[1-\frac{|z|}{\sqrt{z^2+R^2}}\right].
-```
-
-**Limits:**
-- $z\to 0^{\pm}$: $E_z \to \pm\sigma/(2\varepsilon_0)$, the infinite-sheet result.
-- $|z|\gg R$: $E_z \to kQ/z^2$, the point-charge field.
-
-### 5. Finite square plate
-
-| Finite square plate | Uniform solid sphere |
-|:---:|:---:|
-| <img src="figures/plate.png" alt="Electric field around a finite charged square plate" width="100%"> | <img src="figures/sphere.png" alt="Electric field outside a uniformly charged sphere" width="100%"> |
-
-Charge element $dq' = \sigma dx' dy'$ with $\sigma = Q/a^2$ and $-a/2 \le x', y' \le a/2$.
-On the axis:
-
-```math
-E_z(z) = 4k\sigma\,\arctan\left(\frac{a^2}{2z\sqrt{4z^2+2a^2}}\right), \qquad z>0.
-```
-
-**Limits:**
-- $z\to 0^{+}$: arctangent $\to \pi/2$, so $E_z \to 2\pi k\sigma = \sigma/(2\varepsilon_0)$, the
-  infinite-sheet result.
-- $z\gg a$: $E_z \to kQ/z^2$, the point-charge field.
-
-Away from the axis the field bends outward near the edges — exactly what the infinite-plane model
-misses (see the comparison above).
-
-### 6. Uniform solid sphere
-
-Volume element $dq' = \rho_v\, r'^2 \sin\theta' dr' d\theta' d\varphi'$, with $\rho_v = 3Q/(4\pi R^3)$.
-
-The sphere is the exception: it is **finite, yet fully symmetric**, so Gauss's law still works.
-Outside the sphere,
-
-```math
-\vec E(\vec r) = \frac{kQ}{r^2}\,\hat r, \qquad r > R.
-```
-
-The triple integral is computed anyway and checked against this result.
+</details>
 
 ---
 
-## Numerical method
+## Method and verification
 
-Every shape is replaced by a cloud of point charges with weights $w_i$:
+Each shape becomes a cloud of point charges with Gauss–Legendre weights, and the field is the direct
+sum
 
 ```math
 \vec E(\vec r) \approx k\sum_i w_i\,\frac{\vec r-\vec r_i}{|\vec r-\vec r_i|^{3}}.
 ```
 
-Node positions and weights come from Gauss–Legendre quadrature
-(`numpy.polynomial.legendre.leggauss`) for the radial and axial directions, and a uniform grid
-in the azimuthal angle.
-
-## Verification
-
-Running `python campo.py` compares the numerical field with the closed forms and prints the
-maximum relative error:
+The numeric field is checked against the closed forms:
 
 ```
-Numerical integration vs closed forms (relative error)
-  wire      max error: 1.62e-14
-  ring      max error: 1.70e-14
-  disk      max error: 4.36e-14
-  cylinder  max error: 1.64e-13
-  plate     max error: 4.03e-15
-  sphere    max error: 2.76e-13
-  ring in-plane E_r: -0.3449 at r = 0.5 (inward), +0.7019 at r = 1.5 (outward)
-  wire L->inf Gauss check: 2.500000 vs 2K/rho = 2.500000
+wire 1.6e-14 · ring 1.7e-14 · disk 4.4e-14 · cylinder 1.6e-13 · plate 4.0e-15 · sphere 2.8e-13
 ```
 
-### Accuracy
-
-- Points **outside** the charge are integrated to machine precision with the default grids.
-- Points **inside** a solid (cylinder, sphere) converge slowly with a fixed grid. The integrand has a
-  $1/r^2$ singularity at the field point, and a fixed Gauss grid does not resolve it. The figures
-  therefore show only exterior points for the cylinder and the sphere.
+Points outside the charge reach machine precision. Inside a solid the $1/r^2$ singularity needs a
+finer grid, so the figures show exterior points only for the cylinder and the sphere.
 
 ---
-
-## Interactive figures
-
-Run the script to regenerate the figures:
-
-```bash
-pip install -r requirements.txt
-python campo.py
-```
-
-Each shape writes two files to `figures/`:
-
-- `<shape>.html`: interactive 3D figure. Open it in a browser to rotate and zoom.
-- `<shape>.png`: static screenshot shown in this README (needs `kaleido` and Chrome; skipped
-  with a message if they are missing).
-
-Arrows show the field direction. Their colour gives $\log_{10}|\vec E|$ (cyan = weak,
-magenta = strong), so strong and weak regions are both visible. Arrow length and head size also
-grow with $\log_{10}|\vec E|$, so the decay of the field with distance is visible at a glance.
-In the interactive figures, hover the base of an arrow to read $|\vec E|$ and its components.
-
-## Files
-
-```
-campo.py          # quadrature, closed forms, checks and all figures
-figures/          # generated figures (interactive HTML + PNG screenshots)
-requirements.txt  # numpy, scipy, plotly, kaleido
-LICENSE           # MIT
-```
 
 ## Run it
 
@@ -231,17 +130,19 @@ pip install -r requirements.txt
 python campo.py
 ```
 
+Writes `figures/<shape>.html` (interactive, rotate and hover) and `<shape>.png` (static, needs
+`kaleido` + Chrome). Arrow colour is $\log_{10}|\vec E|$: teal = weak, mustard = medium,
+terracotta = strong.
+
 ---
 
 ## The cat field
 
-<img src="figures/cat.png" alt="Electric field of a cat-shaped charge distribution" width="100%">
+<p align="center">
+  <img src="figures/cat.png" alt="Electric field of a cat-shaped charge distribution" width="80%">
+</p>
 
-Positive charge distributed on the silhouette of a cat (circular head + two triangular ears) and
-two negative point charges at the eyes — all in the plane $z = 0$. The field is computed by the
-same Coulomb integral used for the six shapes above, with no special treatment. See `cat_field()`
-in `campo.py`.
-
----
+Positive charge on a cat silhouette (head + two ears) and two negative charges at the eyes, all in
+the plane $z=0$ — same Coulomb integral, no special treatment.
 
 *Code: MIT. Written by Daniel Parra Parra, 2026.*
